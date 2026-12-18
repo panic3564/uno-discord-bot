@@ -55,6 +55,7 @@ module.exports = {
 
     // Mark that they said UNO
     userPlayer.saidUno = true;
+    activeGame.lastAction = new Date();
 
     // Track the UNO call statistic
     stats.recordUnoCall(userId);

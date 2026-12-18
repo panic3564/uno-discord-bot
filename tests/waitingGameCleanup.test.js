@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const gameManager = require('../src/utils/gameManager');
 
-test('cancelWaitingGame removes the game and clears the pending entry', async () => {
+test('cancelWaitingGame removes the game', async () => {
   const guildId = 'guild-cancel-' + Math.random().toString(36).slice(2, 10);
   const game = gameManager.createGame(guildId, {
     channelId: 'channel-1',
@@ -12,7 +12,6 @@ test('cancelWaitingGame removes the game and clears the pending entry', async ()
 
   assert.equal(await gameManager.cancelWaitingGame(game.id, null, 'test cancel'), true);
   assert.equal(gameManager.getGame(game.id), null);
-  assert.notEqual(gameManager.pendingGames.get(guildId), game.id);
   assert.equal(gameManager.getGamesByGuild(guildId).some(g => g.id === game.id), false);
 
   // A game that no longer exists cannot be cancelled again

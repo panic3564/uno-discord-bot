@@ -36,7 +36,6 @@ function saveGames() {
       // Finished games are never persisted: their cleanup timer cannot be
       // rebuilt across a restart, so persisting them would let them linger
       games: Array.from(gameManager.games.values()).filter(game => game.status !== 'finished'),
-      pendingGames: Array.from(gameManager.pendingGames.entries()),
     };
 
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -68,13 +67,6 @@ function loadGames() {
       }
       gameManager.games.set(game.id, game);
       restored += 1;
-    }
-
-    const pending = Array.isArray(state.pendingGames) ? state.pendingGames : [];
-    for (const [guildId, gameId] of pending) {
-      if (gameManager.games.has(gameId)) {
-        gameManager.pendingGames.set(guildId, gameId);
-      }
     }
 
     console.log(`Restored ${restored} game(s) from ${file}`);

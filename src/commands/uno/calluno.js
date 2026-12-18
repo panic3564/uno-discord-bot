@@ -135,6 +135,9 @@ module.exports = {
       }
     }
 
+    // Reset the turn timer since the current player just took an action
+    activeGame.lastAction = new Date();
+
     // Track statistics: the caller made a successful callout and the called
     // player was caught and picked up penalty cards. AI targets are skipped
     // by recordCallout itself.

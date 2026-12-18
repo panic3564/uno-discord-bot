@@ -123,8 +123,5 @@ module.exports = {
       }
     }
 
-    // TODO: Start game loop or notify first player
-    // This would involve setting up turn-based gameplay
-    // For now, just display the initial state
   },
 };

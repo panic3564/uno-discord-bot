@@ -103,7 +103,7 @@ module.exports = {
       .setTimestamp();
 
     // Send to thread if available
-    const threadChannel = activeGame.threadId ? await interaction.channel.threads.fetch(activeGame.threadId).catch(() => null) : null;
+    const threadChannel = activeGame.threadId ? await interaction.client.channels.fetch(activeGame.threadId).catch(() => null) : null;
     if (threadChannel) {
       await threadChannel.send({ embeds: [publicEmbed] });
       // Update the status message
