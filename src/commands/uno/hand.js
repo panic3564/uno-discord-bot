@@ -79,7 +79,6 @@ module.exports = {
     }).join('\n');
 
     const isYourTurn = activeGame.currentPlayer === allPlayers.indexOf(userPlayer);
-    const playerName = playerToShow.name || playerToShow.id;
 
     const embed = new EmbedBuilder()
       .setColor('#00FF00')

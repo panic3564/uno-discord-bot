@@ -98,7 +98,7 @@ module.exports = {
       players: humanPlayers,
       withBots: botCount > 0,
       botCount,
-      maxPlayers: 4,
+      maxPlayers: humanPlayers + botCount,
       createdBy: userId,
       channelId,
       botDifficulty: difficulty,
@@ -143,8 +143,6 @@ module.exports = {
         console.error('Error adding creator to thread:', error);
       }
     }
-
-    const humanSlots = humanPlayers - 1; // Creator is already added
 
     const embed = new EmbedBuilder()
       .setColor('#FF0000')

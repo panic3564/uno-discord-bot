@@ -18,10 +18,8 @@ jobs:
         with:
           node-version: 20
 
-      # npm install instead of npm ci: the repository has no lockfile,
-      # so a reproducible install is not available yet
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Run tests
         run: npm test

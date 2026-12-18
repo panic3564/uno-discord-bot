@@ -12,7 +12,6 @@ const config = require('../../config/config');
 class GameManager {
   constructor() {
     this.games = new Map(); // Map of gameId -> Game instances
-    this.pendingGames = new Map(); // Map of guildId -> pending game setup
     this.maxPlayers = 4; // Maximum players per game (including AI)
     this.gameTimers = new Map(); // Map of gameId -> timer for auto-start
   }
@@ -63,7 +62,6 @@ class GameManager {
     }
 
     this.games.set(game.id, game);
-    this.pendingGames.set(guildId, game.id);
 
     return game;
   }
@@ -75,27 +73,6 @@ class GameManager {
    */
   getGame(gameId) {
     return this.games.get(gameId) || null;
-  }
-
-  /**
-   * Get a game by guild ID
-   * @param {string} guildId - The guild ID
-   * @returns {Object|null} The game instance or null if not found
-   */
-  getGameByGuild(guildId) {
-    const gameId = this.pendingGames.get(guildId);
-    if (gameId) {
-      return this.games.get(gameId) || null;
-    }
-    
-    // Check all games for this guild
-    for (const [id, game] of this.games) {
-      if (game.guildId === guildId && game.status !== 'finished') {
-        return game;
-      }
-    }
-    
-    return null;
   }
 
   /**
@@ -549,16 +526,24 @@ class GameManager {
    * @param {Object} game - The game instance
    */
   setFirstCard(game) {
-    if (game.deck.length > 0) {
+    // Try to find a non-wild card for the initial discard. The deck always
+    // contains non-wild cards in practice, but cap attempts to guard against
+    // infinite recursion if the deck were ever all wilds.
+    const maxAttempts = game.deck.length;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (game.deck.length === 0) return;
       const card = game.deck.pop();
-      // Make sure it's not a wild card
-      if (card.type === 'wild' || card.type === 'wild4') {
-        // Put it back and draw another
-        game.deck.push(card);
-        this.shuffleDeck(game);
-        return this.setFirstCard(game);
+      if (card.type !== 'wild' && card.type !== 'wild4') {
+        game.discardPile.push(card);
+        return;
       }
-      game.discardPile.push(card);
+      // Put wild cards at the bottom and try again
+      game.deck.unshift(card);
+    }
+    // Fallback: if every card is wild (should never happen with a standard
+    // deck), just use the top card as-is
+    if (game.deck.length > 0) {
+      game.discardPile.push(game.deck.pop());
     }
   }
 
@@ -583,11 +568,6 @@ class GameManager {
     // Clean up after some time
     setTimeout(() => {
       this.games.delete(gameId);
-      // Only clear the guild's pending entry if it still points at this game;
-      // a newer waiting game in the same guild may now own it
-      if (this.pendingGames.get(game.guildId) === gameId) {
-        this.pendingGames.delete(game.guildId);
-      }
     }, 3600000); // 1 hour
 
     return true;
@@ -596,10 +576,9 @@ class GameManager {
   /**
    * Process AI turn
    * @param {string} gameId - The game ID
-   * @param {Object} client - Discord client for sending messages
    * @returns {Promise<Object>} The move made by the AI
    */
-  async processAITurn(gameId, client) {
+  async processAITurn(gameId) {
     const game = this.getGame(gameId);
     if (!game || game.status !== 'playing') return null;
 
@@ -618,7 +597,7 @@ class GameManager {
     }
 
     // Get the bot's move
-    const move = await unoBot.makeMove(game, currentPlayer, client);
+    const move = await unoBot.makeMove(game, currentPlayer);
 
     // Process the move
     if (move.action === 'play') {
@@ -819,7 +798,6 @@ class GameManager {
    * @param {Object} client - Discord client
    */
   startGameTimer(gameId, client) {
-    const config = require('../../config/config');
     const game = this.getGame(gameId);
     if (!game || game.status !== 'waiting') return;
 
@@ -856,10 +834,9 @@ class GameManager {
     const game = this.getGame(gameId);
     if (!game || game.status !== 'waiting') return;
 
-    // Check if game is full
+    // Check if game has enough players to start
     const totalPlayers = game.players.length + game.bots.length;
-    const maxPlayers = game.options.maxPlayers || this.maxPlayers;
-    
+
     if (totalPlayers < 2) {
       console.log(`Cannot auto-start game ${gameId}: not enough players (${totalPlayers})`);
       // The game can never start; remove it so it does not block the channel
@@ -940,9 +917,6 @@ class GameManager {
     game.status = 'cancelled';
     this.cancelGameTimer(gameId);
     this.games.delete(gameId);
-    if (this.pendingGames.get(game.guildId) === gameId) {
-      this.pendingGames.delete(game.guildId);
-    }
 
     // Tell the thread why the game disappeared
     if (game.threadId && client) {

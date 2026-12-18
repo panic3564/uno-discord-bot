@@ -5,6 +5,21 @@ const { Events, Collection } = require('discord.js');
 const COMMAND_COOLDOWN_MS = 1000;
 const lastCommandAt = new Collection();
 
+// Periodically evict stale cooldown entries so the collection does not
+// grow unbounded over the lifetime of the process
+const COOLDOWN_SWEEP_INTERVAL_MS = 60000;
+const cooldownSweep = setInterval(() => {
+  const now = Date.now();
+  for (const [userId, timestamp] of lastCommandAt) {
+    if (now - timestamp > COMMAND_COOLDOWN_MS) {
+      lastCommandAt.delete(userId);
+    }
+  }
+}, COOLDOWN_SWEEP_INTERVAL_MS);
+
+// Do not keep the process alive just for the sweep
+cooldownSweep.unref?.();
+
 module.exports = {
   name: Events.InteractionCreate,
   async execute(interaction) {

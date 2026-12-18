@@ -78,10 +78,9 @@ class UNOBot {
    * AI makes a move in the game
    * @param {Object} game - The game instance
    * @param {Object} bot - The AI bot player
-   * @param {Object} client - Discord client
    * @returns {Object} The move object with action and data
    */
-  async makeMove(game, bot, client) {
+  async makeMove(game, bot) {
     // Simulate thinking time based on difficulty
     await this.delay(this.getThinkTime(bot.difficulty));
 
@@ -92,16 +91,16 @@ class UNOBot {
     let move;
     switch (bot.difficulty) {
       case 'easy':
-        move = this.easyStrategy(playableCards, bot, game, topCard);
+        move = this.easyStrategy(playableCards, bot);
         break;
       case 'medium':
-        move = this.mediumStrategy(playableCards, bot, game, topCard);
+        move = this.mediumStrategy(playableCards, bot, game);
         break;
       case 'hard':
-        move = this.hardStrategy(playableCards, bot, game, topCard);
+        move = this.hardStrategy(playableCards, bot, game);
         break;
       default:
-        move = this.mediumStrategy(playableCards, bot, game, topCard);
+        move = this.mediumStrategy(playableCards, bot, game);
     }
 
     return move;
@@ -111,11 +110,9 @@ class UNOBot {
    * Easy AI strategy - plays first available card
    * @param {Array} playableCards - Cards that can be played
    * @param {Object} bot - The AI bot player
-   * @param {Object} game - The game instance
-   * @param {Object} topCard - The top card of discard pile
    * @returns {Object} Move object
    */
-  easyStrategy(playableCards, bot, game, topCard) {
+  easyStrategy(playableCards, bot) {
     if (playableCards.length === 0) {
       return { action: 'draw', data: null };
     }
@@ -126,7 +123,7 @@ class UNOBot {
 
     // If it's a wild card, choose a color
     if (card.type === 'wild' || card.type === 'wild4') {
-      color = this.chooseColor(bot.cards, topCard);
+      color = this.chooseColor(bot.cards);
     }
 
     return { action: 'play', data: { card, color } };
@@ -137,10 +134,9 @@ class UNOBot {
    * @param {Array} playableCards - Cards that can be played
    * @param {Object} bot - The AI bot player
    * @param {Object} game - The game instance
-   * @param {Object} topCard - The top card of discard pile
    * @returns {Object} Move object
    */
-  mediumStrategy(playableCards, bot, game, topCard) {
+  mediumStrategy(playableCards, bot, game) {
     if (playableCards.length === 0) {
       return { action: 'draw', data: null };
     }
@@ -157,7 +153,7 @@ class UNOBot {
 
     // If it's a wild card, choose a color
     if (card.type === 'wild' || card.type === 'wild4') {
-      color = this.chooseColor(bot.cards, topCard);
+      color = this.chooseColor(bot.cards);
     }
 
     return { action: 'play', data: { card, color } };
@@ -168,10 +164,9 @@ class UNOBot {
    * @param {Array} playableCards - Cards that can be played
    * @param {Object} bot - The AI bot player
    * @param {Object} game - The game instance
-   * @param {Object} topCard - The top card of discard pile
    * @returns {Object} Move object
    */
-  hardStrategy(playableCards, bot, game, topCard) {
+  hardStrategy(playableCards, bot, game) {
     if (playableCards.length === 0) {
       return { action: 'draw', data: null };
     }
@@ -195,7 +190,7 @@ class UNOBot {
 
     // If it's a wild card, choose the best color
     if (card.type === 'wild' || card.type === 'wild4') {
-      color = this.chooseBestColor(bot.cards, topCard, game);
+      color = this.chooseBestColor(bot.cards, game);
     }
 
     return { action: 'play', data: { card, color } };
@@ -307,10 +302,9 @@ class UNOBot {
   /**
    * Choose a color for wild card (simple strategy)
    * @param {Array} cards - Player's cards
-   * @param {Object} topCard - Top card of discard pile
    * @returns {string} Chosen color
    */
-  chooseColor(cards, topCard) {
+  chooseColor(cards) {
     const colors = ['red', 'blue', 'green', 'yellow'];
     
     // Count cards of each color in hand
@@ -336,11 +330,10 @@ class UNOBot {
   /**
    * Choose the best color for wild card (smart strategy)
    * @param {Array} cards - Player's cards
-   * @param {Object} topCard - Top card of discard pile
    * @param {Object} game - The game instance
    * @returns {string} Best color to choose
    */
-  chooseBestColor(cards, topCard, game) {
+  chooseBestColor(cards, game) {
     const colors = ['red', 'blue', 'green', 'yellow'];
     
     // Count cards of each color in hand

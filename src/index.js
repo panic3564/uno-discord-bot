@@ -1,6 +1,6 @@
-const { Client, GatewayIntentBits, Collection, EmbedBuilder, ActivityType } = require('discord.js');
+const { Client, GatewayIntentBits, Collection } = require('discord.js');
 const config = require('../config/config');
-const { token, botStatus } = config;
+const { token } = config;
 const fs = require('fs');
 const path = require('path');
 const gameManager = require('./utils/gameManager');
@@ -103,16 +103,7 @@ async function processAITurns() {
               const notice = skipped.drewCard
                 ? `⏰ <@${skipped.player.id}> did not play in time and was skipped - they drew a card.`
                 : `⏰ <@${skipped.player.id}> did not play in time and was skipped.`;
-              if (game.threadId) {
-                const threadChannel = await channel.threads.fetch(game.threadId).catch(() => null);
-                if (threadChannel) {
-                  await threadChannel.send(notice).catch(() => {});
-                } else {
-                  await channel.send(notice).catch(() => {});
-                }
-              } else {
-                await channel.send(notice).catch(() => {});
-              }
+              await channel.send(notice).catch(() => {});
               await gameManager.updateStatusMessage(game.id, client);
             }
           }
@@ -120,15 +111,12 @@ async function processAITurns() {
         continue;
       }
 
-      // Check if it's been too long since last action (timeout)
-      const now = new Date();
-      const timeSinceLastAction = now - game.lastAction;
-      const turnTimeout = game.turnTimeout || 30000; // 30 seconds
-
-      if (timeSinceLastAction < 2000) continue; // Give a small buffer
+      // Give a small buffer since the last action before processing AI turns
+      const timeSinceLastAction = new Date() - game.lastAction;
+      if (timeSinceLastAction < 2000) continue;
 
       // Process AI turn
-      const move = await gameManager.processAITurn(game.id, client);
+      const move = await gameManager.processAITurn(game.id);
       
       if (move) {
         // Debug log for the container console: the move plus the bot's hand.
@@ -144,15 +132,13 @@ async function processAITurns() {
           console.log(`AI ${currentPlayer.name} made move: ${move.action} - hand (${currentPlayer.cards.length}): [${handDisplay}]`);
         }
         
-        // Send message to channel or thread about AI's move
-        // Try thread first, then fall back to channel
+        // Send message to the game thread (or parent channel if no thread)
         const targetChannelId = game.threadId || game.channelId;
         if (targetChannelId) {
           const channel = await client.channels.fetch(targetChannelId).catch(() => null);
           if (channel) {
-            const topCard = game.discardPile[game.discardPile.length - 1];
             let messageContent;
-            
+
             if (move.action === 'play') {
               const card = move.data.card;
               let cardDisplay = `${cardDeck.getCardDisplayName(card)} ${cardDeck.getCardEmoji(card)}`;
@@ -170,7 +156,7 @@ async function processAITurns() {
                 // The player who draws is the one we just skipped past
                 const drawPlayerIndex = (currentIndex - game.direction + allPlayers.length) % allPlayers.length;
                 const drawPlayer = allPlayers[drawPlayerIndex];
-                const drawPlayerName = drawPlayer && drawPlayer.type === 'human' ? 
+                const drawPlayerName = drawPlayer && drawPlayer.type === 'human' ?
                   `<@${drawPlayer.id}>` : drawPlayer?.name || 'next player';
                 cardDisplay += ` - ${drawPlayerName} draws 4 cards and loses their turn`;
               }
@@ -180,21 +166,10 @@ async function processAITurns() {
             } else if (move.action === 'win') {
               messageContent = `🎉 ${unoBot.getDisplayName(currentPlayer)} wins the game! 🎉`;
             }
-            
+
             if (messageContent) {
-              // Send to thread if available
-              if (game.threadId) {
-                const threadChannel = await channel.threads.fetch(game.threadId).catch(() => null);
-                if (threadChannel) {
-                  await threadChannel.send(messageContent).catch(() => {});
-                  // Update the status message
-                  await gameManager.updateStatusMessage(game.id, client);
-                } else {
-                  await channel.send(messageContent).catch(() => {});
-                }
-              } else {
-                await channel.send(messageContent).catch(() => {});
-              }
+              await channel.send(messageContent).catch(() => {});
+              await gameManager.updateStatusMessage(game.id, client);
             }
           }
         }
@@ -217,7 +192,7 @@ const missingConfig = [
   ['DISCORD_TOKEN', config.token],
   ['CLIENT_ID', config.clientId],
   ['GUILD_ID', config.guildId],
-].filter(([name, value]) => !value).map(([name]) => name);
+].filter(([, value]) => !value).map(([name]) => name);
 
 if (missingConfig.length > 0) {
   console.error(
